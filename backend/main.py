@@ -1,21 +1,29 @@
 from fastapi import FastAPI, HTTPException
 from fastapi.middleware.cors import CORSMiddleware
-from sqlalchemy.orm import Session
 
 from database import SessionLocal, Task
-from models import TaskCreate, TaskUpdate, TaskOut, LLMRequest, LLMResponse
-from llm_service import get_llm_response 
+from models import (
+    TaskCreate,
+    TaskUpdate,
+    TaskOut,
+    TaskGeneratorRequest,
+    TaskGeneratorResponse,
+    RecommendationsRequest,
+    RecommendationsResponse,
+)
+from llm_service import generate_tasks_from_description, get_priority_recommendations
 
 app = FastAPI()
 
 # CORS setup
 app.add_middleware(
     CORSMiddleware,
-    allow_origins=["http://localhost:5173"],
+    allow_origins=["*"],
     allow_credentials=True,
     allow_methods=["*"],
     allow_headers=["*"],
 )
+
 
 def get_db():
     db = SessionLocal()
@@ -23,6 +31,9 @@ def get_db():
         yield db
     finally:
         db.close()
+
+
+# ---------------- Tasks CRUD ----------------
 
 @app.post("/tasks", response_model=TaskOut)
 def create_task(task: TaskCreate):
@@ -33,10 +44,12 @@ def create_task(task: TaskCreate):
     db.refresh(db_task)
     return db_task
 
+
 @app.get("/tasks", response_model=list[TaskOut])
 def get_tasks():
     db = next(get_db())
     return db.query(Task).all()
+
 
 @app.put("/tasks/{task_id}", response_model=TaskOut)
 def update_task(task_id: int, task: TaskUpdate):
@@ -50,6 +63,7 @@ def update_task(task_id: int, task: TaskUpdate):
     db.refresh(db_task)
     return db_task
 
+
 @app.delete("/tasks/{task_id}")
 def delete_task(task_id: int):
     db = next(get_db())
@@ -60,20 +74,42 @@ def delete_task(task_id: int):
     db.commit()
     return {"message": "Task deleted"}
 
-@app.post("/llm/chat", response_model=LLMResponse)
-def chat_with_llm(payload: LLMRequest):
+
+# ---------------- AI Task Generator ----------------
+
+@app.post("/llm/task-generator", response_model=TaskGeneratorResponse)
+def llm_task_generator(payload: TaskGeneratorRequest):
     """
-    Accepts user input, calls LLM, returns AI response.
-    (Right now we won't save to DB, just respond.)
+    Given a project description, generate a list of tasks (title + description).
     """
     try:
-        reply = get_llm_response(payload.message)
+        tasks = generate_tasks_from_description(
+            project_description=payload.project_description,
+            num_tasks=payload.num_tasks,
+        )
+        return TaskGeneratorResponse(tasks=tasks)
     except RuntimeError as e:
-        # e.g. missing OPENAI_API_KEY
         raise HTTPException(status_code=500, detail=str(e))
     except Exception as e:
-        # TEMP: show full LLM error so we can debug
-        raise HTTPException(status_code=500, detail=f"LLM error: {e}")
+        raise HTTPException(status_code=500, detail=f"LLM error (task-generator): {e}")
 
-    return LLMResponse(reply=reply)
 
+# ---------------- AI Recommendations (priority) ----------------
+
+@app.post("/llm/recommendations", response_model=RecommendationsResponse)
+def llm_recommendations(payload: RecommendationsRequest):
+    """
+    Takes the current tasks (title + completed) and returns
+    priority-based suggestions as markdown.
+    """
+    try:
+        tasks_list = [
+            {"title": t.title, "completed": t.completed}
+            for t in payload.tasks
+        ]
+        markdown = get_priority_recommendations(tasks_list)
+        return RecommendationsResponse(markdown=markdown)
+    except RuntimeError as e:
+        raise HTTPException(status_code=500, detail=str(e))
+    except Exception as e:
+        raise HTTPException(status_code=500, detail=f"LLM error (recommendations): {e}")

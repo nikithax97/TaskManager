@@ -172,3 +172,32 @@ p {
   font-size: 14px;
   color: #4b5563;
 }
+
+.task {
+  display: flex;
+  align-items: flex-start;
+  gap: 0.5rem;
+  padding: 0.4rem 0.7rem;
+  border-bottom: 1px solid #eee;
+  margin: 13px;
+}
+
+.task-content {
+  flex: 1;
+}
+
+.task-description {
+  font-size: 0.85rem;
+  color: #555;
+  margin-top: 0.2rem;
+}
+
+.task-actions button {
+  margin-left: 0.3rem;
+}
+
+.completed {
+  text-decoration: line-through;
+  color: #999;
+}
+
