@@ -5,8 +5,14 @@ import TaskList from "./components/TaskList";
 import AiRecommendations from "./components/AiRecommendations";
 import "./index.css";
 
+
  const API_URL = 'http://localhost:8001/tasks';
+//const API_URL = "https://fullstack-project-1-koxs.onrender.com/tasks"
+
+ //const API_URL = 'http://localhost:8001/tasks';
 //const API_URL = "https://fullstack-project-1-koxs.onrender.com/tasks";
+
+
 
 function App() {
   const [tasks, setTasks] = useState([]);
