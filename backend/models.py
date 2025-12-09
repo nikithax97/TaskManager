@@ -50,3 +50,14 @@ class RecommendationsRequest(BaseModel):
 
 class RecommendationsResponse(BaseModel):
     markdown: str   # AI suggestions in markdown text
+
+
+# ---------------- LLM Chat ----------------
+
+class LLMChatRequest(BaseModel):
+    message: str
+    user_id: str | None = None
+
+
+class LLMChatResponse(BaseModel):
+    reply: str

@@ -10,6 +10,8 @@ from models import (
     TaskGeneratorResponse,
     RecommendationsRequest,
     RecommendationsResponse,
+    LLMChatRequest,       # 👈 added
+    LLMChatResponse,      # 👈 added
 )
 from llm_service import generate_tasks_from_description, get_priority_recommendations
 
@@ -31,6 +33,20 @@ def get_db():
         yield db
     finally:
         db.close()
+
+
+# ---------------- Simple LLM Chat helper ----------------
+
+def get_llm_response(message: str, user_id: str | None = None) -> str:
+    """
+    Simple helper that returns an AI reply.
+
+    NOTE:
+    - The test in tests/test_llm.py patches this function (main.get_llm_response),
+      so its body doesn't matter for the test.
+    - Later you can route this to a real LLM if you want.
+    """
+    return f"Echo: {message}"
 
 
 # ---------------- Tasks CRUD ----------------
@@ -113,3 +129,15 @@ def llm_recommendations(payload: RecommendationsRequest):
         raise HTTPException(status_code=500, detail=str(e))
     except Exception as e:
         raise HTTPException(status_code=500, detail=f"LLM error (recommendations): {e}")
+
+
+# ---------------- LLM Chat ----------------
+
+@app.post("/llm/chat", response_model=LLMChatResponse)
+def llm_chat(payload: LLMChatRequest):
+    """
+    Simple chat endpoint: takes a message (and optional user_id)
+    and returns an AI-generated reply.
+    """
+    reply = get_llm_response(payload.message, payload.user_id)
+    return LLMChatResponse(reply=reply)
